@@ -2,11 +2,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inlive/core/l10n/app_localizations.dart';
 import 'package:inlive/main.dart';
+import 'package:inlive/widgets/world_map_footprint_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Map tiles default to keyless Esri World Street Map and OSM fallback', () {
+    final defaultUrl = MapTileProviderSource.mapboxStreets.buildTileUrl(4, 13, 6);
+    expect(
+      defaultUrl,
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/13',
+    );
+    expect(defaultUrl.contains('cartocdn.com'), isFalse);
+
+    final osmUrl = MapTileProviderSource.osmStandard.buildTileUrl(4, 13, 6);
+    expect(osmUrl, 'https://tile.openstreetmap.org/4/13/6.png');
+    expect(
+      MapTileProviderSource.mapboxStreets.effectiveCacheNamespace,
+      'esriWorldStreet',
+    );
   });
 
   testWidgets('InLive home renders cleanly and exposes WebDAV & OSS license info', (

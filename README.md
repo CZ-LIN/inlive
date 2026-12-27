@@ -42,7 +42,7 @@
 - **Smart Ticket Parser（智能票务链接与口令解析）**  
   粘贴来自 30+ 平台（Ticketmaster、Live Nation、DICE、AXS、Eventbrite、StubHub、SeatGeek、Eventim、See Tickets、RA、Interpark、e+、Ticket Pia、Lawson Ticket、KKTIX、大麦、猫眼、秀动、B站会员购等）的链接、确认邮件或分享口令，自动填入演出名、艺人、开演时间、场馆、城市、座位、票价币种与海报，并在遇防爬 403 时支持离线 URL Slug 兜底解析。
 - **6 Archive Views & Footprint Map（6 大展示视图与全球足迹地图）**  
-  支持时间轴、三列海报墙、仿真纪念票根夹、艺人归档、双列卡片与足迹地图（默认开箱使用 Carto / OpenStreetMap 瓦片与 Nominatim 地理编码；支持可选 Mapbox Token）。
+  支持时间轴、三列海报墙、仿真纪念票根夹、艺人归档、双列卡片与足迹地图（默认开箱使用免 Key 的 Esri World Street Map / OpenStreetMap 瓦片与 Nominatim 地理编码；支持可选 Mapbox Token）。
 - **Commemorative Ticket Stubs & Annual Wrap（仿真纪念票根与年度观演报告）**  
   内置 3 套纪念票根纸感/黑胶主题与生涯/年度观演总结长图生成器，支持一键高清保存至相册或分享。
 - **Multi-Currency Analytics（多币种观演统计）**  
@@ -113,7 +113,7 @@ flutter build apk --release --split-per-abi
 # 通用全架构包
 flutter build apk --release
 
-# 可选：注入自己的 Mapbox Public Token 替换默认 Carto 瓦片
+# 可选：注入自己的 Mapbox Public Token 替换默认 Esri 地图瓦片
 flutter build apk --release --dart-define=MAPBOX_ACCESS_TOKEN=pk.your_token_here
 ```
 

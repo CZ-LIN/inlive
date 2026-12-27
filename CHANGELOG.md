@@ -4,6 +4,11 @@ All notable changes to **InLive（在场）** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-28
+
+### Fixed
+- **Footprint Map Tiles ("API KEY REQUIRED" Fix)**: Replaced deprecated anonymous CARTO basemap tiles (`basemaps.cartocdn.com`, which now returns an `API KEY REQUIRED` watermark) with keyless **Esri World Street Map** (globally and mainland-China accessible, WGS-84) plus automatic **OpenStreetMap** fallback, and migrated the tile cache directory (`inlive_map_tiles_v2`) so upgrading devices automatically discard stale cached error tiles.
+
 ## [1.2.0] - 2026-12-28
 
 ### Highlights

@@ -33,7 +33,7 @@ class VenueMapSpot {
   LiveEvent get latestEvent => events.first;
 }
 
-/// 瓦片地图服务源（支持可选 Mapbox 瓦片，默认开箱使用 Carto / OpenStreetMap 公开瓦片）
+/// 瓦片地图服务源（默认开箱使用免 Key 的 Esri World Street Map，自动降级至 OpenStreetMap；支持可选 Mapbox Token）
 enum MapTileProviderSource {
   mapboxStreets(
     'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token={token}',
@@ -41,20 +41,29 @@ enum MapTileProviderSource {
   mapboxLight(
     'https://api.mapbox.com/styles/v1/mapbox/light-v11/tiles/256/{z}/{x}/{y}?access_token={token}',
   ),
-  cartoFallback(
-    'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+  esriWorldStreet(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+  ),
+  osmStandard(
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   );
 
   final String urlTemplate;
   const MapTileProviderSource(this.urlTemplate);
 
+  /// 解析当前实际生效的瓦片源标识（用于区分缓存键，防止切换或升级后命中旧缓存）
+  String get effectiveCacheNamespace {
+    final token = AppConstants.mapboxAccessToken.trim();
+    if ((this == mapboxStreets || this == mapboxLight) && token.isEmpty) {
+      return esriWorldStreet.name;
+    }
+    return name;
+  }
+
   String buildTileUrl(int z, int x, int y) {
     final token = AppConstants.mapboxAccessToken.trim();
-    if (this == cartoFallback || token.isEmpty) {
-      return cartoFallback.urlTemplate
-          .replaceAll('{z}', '$z')
-          .replaceAll('{x}', '$x')
-          .replaceAll('{y}', '$y');
+    if ((this == mapboxStreets || this == mapboxLight) && token.isEmpty) {
+      return esriWorldStreet.buildTileUrl(z, x, y);
     }
     return urlTemplate
         .replaceAll('{z}', '$z')
@@ -208,7 +217,10 @@ class _WorldMapFootprintViewState extends ConsumerState<WorldMapFootprintView> {
       ..connectionTimeout = const Duration(seconds: 5);
     try {
       final req = await client.getUrl(uri);
-      req.headers.set(HttpHeaders.userAgentHeader, 'InLiveApp/1.0');
+      req.headers.set(
+        HttpHeaders.userAgentHeader,
+        'InLiveApp/${AppConstants.appVersion} (+${AppConstants.repoUrl})',
+      );
       final resp = await req.close().timeout(const Duration(seconds: 5));
       if (resp.statusCode == 200) {
         return await resp.transform(utf8.decoder).join();
@@ -1169,7 +1181,7 @@ class _WorldMapFootprintViewState extends ConsumerState<WorldMapFootprintView> {
                           ),
                         ),
                       ),
-                      // 左下角：地图瓦片合规版权署名微标（随当前瓦片源动态切换 CARTO / Mapbox）
+                      // 左下角：地图瓦片合规版权署名微标（随当前瓦片源动态切换 Esri / Mapbox）
                       Positioned(
                         left: 8,
                         bottom: 6,
@@ -1186,7 +1198,7 @@ class _WorldMapFootprintViewState extends ConsumerState<WorldMapFootprintView> {
                             child: Text(
                               AppConstants.mapboxAccessToken.trim().isNotEmpty
                                   ? '© Mapbox · © OpenStreetMap'
-                                  : '© CARTO · © OpenStreetMap',
+                                  : '© Esri · © OpenStreetMap',
                               style: const TextStyle(
                                 fontSize: 8.5,
                                 fontWeight: FontWeight.w600,
@@ -1390,21 +1402,29 @@ class _WorldMapFootprintViewState extends ConsumerState<WorldMapFootprintView> {
         final top = ty * _tileSize - topLeftWorldY;
 
         final primaryUrl = _tileSource.buildTileUrl(_zoom, wrappedTx, ty);
-        final backupUrl = MapTileProviderSource.cartoFallback.buildTileUrl(
-          _zoom,
-          wrappedTx,
-          ty,
-        );
+        final hasMapboxToken = AppConstants.mapboxAccessToken.trim().isNotEmpty;
+        final backupUrl = hasMapboxToken
+            ? MapTileProviderSource.esriWorldStreet.buildTileUrl(
+                _zoom,
+                wrappedTx,
+                ty,
+              )
+            : MapTileProviderSource.osmStandard.buildTileUrl(
+                _zoom,
+                wrappedTx,
+                ty,
+              );
+        final cacheNs = _tileSource.effectiveCacheNamespace;
 
         tiles.add(
           Positioned(
-            key: ValueKey('${_tileSource.name}_${_zoom}_${tx}_$ty'),
+            key: ValueKey('${cacheNs}_${_zoom}_${tx}_$ty'),
             left: left,
             top: top,
             width: _tileSize + 0.5,
             height: _tileSize + 0.5,
             child: _CachedMapTileImage(
-              cacheKey: '${_tileSource.name}_${_zoom}_${wrappedTx}_$ty',
+              cacheKey: '${cacheNs}_${_zoom}_${wrappedTx}_$ty',
               primaryUrl: primaryUrl,
               backupUrl: backupUrl,
             ),
@@ -1557,6 +1577,7 @@ class _CachedMapTileImage extends StatefulWidget {
 
 class _CachedMapTileImageState extends State<_CachedMapTileImage> {
   static Directory? _tileCacheDir;
+  static bool _legacyCacheCleaned = false;
   static final Map<String, Uint8List> _memCache = {};
   static const int _maxMemTiles = 160;
   // 复用连接池 HttpClient，避免每次平移缩放新建 20 次 TLS 握手，加载速度提升 3 倍并显著降低电量与内存占用
@@ -1587,7 +1608,17 @@ class _CachedMapTileImageState extends State<_CachedMapTileImage> {
     if (_tileCacheDir != null) return _tileCacheDir;
     try {
       final tmp = await getTemporaryDirectory();
-      final dir = Directory('${tmp.path}/inlive_mapbox_tiles');
+      // 升级迁移：清理旧版 CARTO 瓦片缓存目录，避免覆盖升级后残留旧水印图
+      if (!_legacyCacheCleaned) {
+        _legacyCacheCleaned = true;
+        final legacyDir = Directory('${tmp.path}/inlive_mapbox_tiles');
+        if (await legacyDir.exists()) {
+          try {
+            await legacyDir.delete(recursive: true);
+          } catch (_) {}
+        }
+      }
+      final dir = Directory('${tmp.path}/inlive_map_tiles_v2');
       if (!await dir.exists()) {
         await dir.create(recursive: true);
       }
@@ -1601,7 +1632,10 @@ class _CachedMapTileImageState extends State<_CachedMapTileImage> {
   Future<Uint8List?> _downloadBytes(String url) async {
     try {
       final req = await _sharedTileClient.getUrl(Uri.parse(url));
-      req.headers.set(HttpHeaders.userAgentHeader, 'InLiveApp/1.0');
+      req.headers.set(
+        HttpHeaders.userAgentHeader,
+        'InLiveApp/${AppConstants.appVersion} (+${AppConstants.repoUrl})',
+      );
       final resp = await req.close().timeout(const Duration(seconds: 6));
       if (resp.statusCode == 200) {
         final chunks = await resp.toList();

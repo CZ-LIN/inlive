@@ -5,7 +5,7 @@ This file provides concise architectural context and guardrails for Google Gemin
 ## Product Principles
 - **Local-First**: All live events, notes, setlists, and photos live on-device via `SharedPreferences` + local app document storage (`LocalBackupService`).
 - **Bring-Your-Own WebDAV**: Cross-device sync (`WebDavSyncNotifier` in `lib/services/webdav_sync_service.dart`) communicates directly with user-configured WebDAV servers using HTTP Basic Auth (`PROPFIND`, `MKCOL`, `HEAD`, `GET`, `PUT`) with deterministic `updated_at` + deletion tombstone (`deletedIds`) merging.
-- **No Central Backend / No Telemetry / No Hardcoded Secrets**: Never hardcode API keys, tokens, keystores, or proprietary cloud SDKs. Optional Mapbox tiles use `--dart-define=MAPBOX_ACCESS_TOKEN=...` and fall back automatically to Carto / OpenStreetMap + Nominatim when unset.
+- **No Central Backend / No Telemetry / No Hardcoded Secrets**: Never hardcode API keys, tokens, keystores, or proprietary cloud SDKs. Optional Mapbox tiles use `--dart-define=MAPBOX_ACCESS_TOKEN=...` and fall back automatically to Esri World Street Map / OpenStreetMap + Nominatim when unset.
 
 ## Key Modules
 - `lib/services/ticket_link_parser.dart` — 5-layer global ticketing parser (30+ platforms, EN/JA/ZH/EU dates & currencies, JSON-LD, Microdata, SPA state, offline URL slug extraction). Always add unit tests in `test/ticket_link_parser_test.dart` when changing regex or platform rules.
