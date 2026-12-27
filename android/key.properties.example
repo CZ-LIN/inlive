@@ -1,0 +1,8 @@
+# Android release signing configuration template
+# Copy this file to android/key.properties (gitignored) and fill in your keystore credentials.
+# 复制此文件为 android/key.properties（已被 .gitignore 忽略）并填写你的签名密钥信息。
+
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=upload
+storeFile=app/upload-keystore.jks

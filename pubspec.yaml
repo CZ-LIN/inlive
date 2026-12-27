@@ -1,0 +1,40 @@
+name: inlive
+description: "InLive（在场）— 本地优先、支持 WebDAV 同步的现场演出记录与票根收藏 App"
+publish_to: 'none'
+version: 1.2.0+3
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # 1. 状态管理 (Riverpod)
+  flutter_riverpod: ^2.6.1
+
+  # 2. 票根生成、相册保存与社交分享
+  gal: ^2.3.1
+  share_plus: ^10.1.4
+  path_provider: ^2.1.5
+  image_picker: ^1.1.2
+
+  # 3. WebDAV 同步、实时汇率与票务分享链接解析
+  dio: ^5.8.0+1
+  html: ^0.15.5
+
+  # 4. 本地存储与工具
+  uuid: ^4.5.1
+  intl: ^0.20.2
+  shared_preferences: ^2.3.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

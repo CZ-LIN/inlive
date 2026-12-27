@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to **InLive（在场）** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.2.0] - 2026-12-28
+
+### Highlights
+- **Licensed under GNU GPLv3**: Released under the [GNU General Public License v3.0](LICENSE) with in-app license attribution, GitHub repository shortcut, and full third-party dependency `LicensePage`.
+- **Official Android Release Signing**: Signed with the permanent RSA 2048-bit release certificate (SHA-256: `2B:32:6A:CC:56:4F:32:DC:15:5A:56:30:EC:42:43:1A:C0:13:85:3A:E5:C6:E4:3A:76:29:0B:29:3C:F4:CA:FC`) for seamless in-place upgrades across all future releases.
+- **Multi-Engine Ticket Parser**: Supports 30+ global ticketing platforms (Ticketmaster, Live Nation, DICE, AXS, Eventbrite, StubHub, SeatGeek, Eventim, See Tickets, Resident Advisor, Interpark, e+, Ticket Pia, Lawson Ticket, KKTIX, Damai, Maoyan, ShowStart, Bilibili, etc.) with Schema.org JSON-LD, HTML Microdata, SPA state extraction, and offline URL slug fallback.
+- **Six Archive Views & Footprint Map**: Timeline, 3-Column Poster Wall, Commemorative Ticket Stubs, By Artist, Compact Grid, and Interactive Footprint World Map with dynamic Carto/OpenStreetMap & optional Mapbox attribution.
+- **Commemorative Ticket Stub Generator**: Three printable/shareable paper & vinyl themes with high-resolution gallery export and system share sheet.
+- **Multi-Currency Analytics & Annual Report**: Live FX API sync (`CNY / JPY / HKD / TWD / USD / EUR / GBP`), monthly trends, city footprint list, top venues/artists, and exportable career/annual summary posters.
+- **Self-Hosted WebDAV Sync & Local JSON Backup**: Bi-directional merge using per-event `updated_at` and deletion tombstones (`deletedIds`), incremental poster & live photo sync under `<folder>/media/`, presets (Nutstore, Nextcloud, InfiniCLOUD, Alist/NAS), and standard `.json` import/export.
+- **4-Language Localization & iOS Scaffold**: Simplified Chinese, Traditional Chinese, English, and Japanese, plus clean `android/` and `ios/` mobile project setup with custom InLive app icons.

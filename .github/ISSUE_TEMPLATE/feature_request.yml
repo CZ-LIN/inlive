@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest a new feature, ticketing platform, venue, or improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Feature Description / 需求描述
+      description: Describe what you would like InLive to do and why it would be useful.
+    validations:
+      required: true
+
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples / 参考示例 (Optional)
+      description: If requesting support for a new ticketing platform or venue, please include anonymized sample share links or text.
