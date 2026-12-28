@@ -3,7 +3,7 @@ class AppConstants {
 
   /// 应用名称、版本号与项目开源元数据
   static const String appName = 'InLive';
-  static const String appVersion = '1.2.1';
+  static const String appVersion = '1.2.2';
   static const String licenseName = 'GNU GPLv3';
   static const String copyrightHolder = '© 2026 CZ-LIN (pamusi)';
   static const String repoUrl = 'https://github.com/CZ-LIN/inlive';

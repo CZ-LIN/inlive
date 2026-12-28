@@ -712,6 +712,7 @@ class _AddEventScreenState extends ConsumerState<AddEventScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
+    final historySuggestions = ref.watch(frequentHistorySuggestionsProvider);
     final orderedPlatforms = strings.orderedPlatforms(
       AppConstants.ticketPlatforms,
     );
@@ -898,6 +899,21 @@ class _AddEventScreenState extends ConsumerState<AddEventScreen> {
                         ja: '例：YOASOBI / King Gnu',
                       ),
                       prefixIcon: const Icon(Icons.mic_none_rounded),
+                      suffixIcon: historySuggestions.artists.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: strings.tr(
+                                zhHans: '从常看艺人中选择',
+                                zhHant: '從常看藝人中選擇',
+                                en: 'Pick from frequent artists',
+                                ja: 'よく行くアーティストから選択',
+                              ),
+                              onPressed: () => _showFrequentArtistPicker(
+                                historySuggestions.artists,
+                                strings,
+                              ),
+                              icon: const Icon(Icons.history_rounded, size: 19),
+                            ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? strings.tr(
@@ -929,6 +945,37 @@ class _AddEventScreenState extends ConsumerState<AddEventScreen> {
                               ja: '東京 / 大阪',
                             ),
                             prefixIcon: const Icon(Icons.location_on_outlined),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 38,
+                              minHeight: 38,
+                            ),
+                            suffixIcon: historySuggestions.cities.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: strings.tr(
+                                      zhHans: '从常去城市中选择',
+                                      zhHant: '從常去城市中選擇',
+                                      en: 'Pick from frequent cities',
+                                      ja: 'よく行く都市から選択',
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 30,
+                                      minHeight: 30,
+                                    ),
+                                    onPressed: () => _showFrequentCityPicker(
+                                      historySuggestions.cities,
+                                      strings,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.history_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                            suffixIconConstraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
                           ),
                           validator: (v) => (v == null || v.trim().isEmpty)
                               ? strings.tr(
@@ -959,6 +1006,39 @@ class _AddEventScreenState extends ConsumerState<AddEventScreen> {
                               ja: '日本武道館 / 東京ドーム',
                             ),
                             prefixIcon: const Icon(Icons.stadium_outlined),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 38,
+                              minHeight: 38,
+                            ),
+                            suffixIcon: historySuggestions.venues.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: strings.tr(
+                                      zhHans: '从常去场馆中选择',
+                                      zhHant: '從常去場館中選擇',
+                                      en: 'Pick from frequent venues',
+                                      ja: 'よく行く会場から選択',
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 30,
+                                      minHeight: 30,
+                                    ),
+                                    onPressed: () => _showFrequentVenuePicker(
+                                      historySuggestions.venuesForCity(
+                                        _cityController.text,
+                                      ),
+                                      strings,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.history_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                            suffixIconConstraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
                           ),
                           validator: (v) => (v == null || v.trim().isEmpty)
                               ? strings.tr(
@@ -1910,6 +1990,418 @@ class _AddEventScreenState extends ConsumerState<AddEventScreen> {
       ),
     );
   }
+
+  void _selectFrequentArtist(String artist) {
+    _artistController.value = TextEditingValue(
+      text: artist,
+      selection: TextSelection.collapsed(offset: artist.length),
+    );
+  }
+
+  void _appendFrequentArtist(String artist) {
+    final current = _artistController.text.trim();
+    if (current.isEmpty) {
+      _selectFrequentArtist(artist);
+      return;
+    }
+    final parts = current
+        .split(RegExp(r'[/,，、×&]+'))
+        .map((s) => s.trim().toLowerCase())
+        .toSet();
+    if (parts.contains(artist.toLowerCase())) return;
+    final next = '$current / $artist';
+    _artistController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+  }
+
+  void _selectFrequentCity(String city) {
+    _cityController.value = TextEditingValue(
+      text: city,
+      selection: TextSelection.collapsed(offset: city.length),
+    );
+  }
+
+  void _selectFrequentVenue(FrequentVenueOption option) {
+    _venueController.value = TextEditingValue(
+      text: option.venue,
+      selection: TextSelection.collapsed(offset: option.venue.length),
+    );
+    if (option.city.isNotEmpty) {
+      _selectFrequentCity(option.city);
+    }
+  }
+
+  Future<void> _showFrequentArtistPicker(
+    List<FrequentFieldOption> items,
+    AppStrings strings,
+  ) async {
+    final currentText = _artistController.text.trim();
+    final currentParts = currentText
+        .split(RegExp(r'[/,，、×&]+'))
+        .map((s) => s.trim().toLowerCase())
+        .where((s) => s.isNotEmpty)
+        .toSet();
+
+    await _showFrequentPickerSheet<_FrequentSheetEntry>(
+      title: strings.tr(
+        zhHans: '选择常看艺人',
+        zhHant: '選擇常看藝人',
+        en: 'Frequent Artists',
+        ja: 'よく行くアーティスト',
+      ),
+      searchHint: strings.tr(
+        zhHans: '搜索已记录过的艺人 / 乐队...',
+        zhHant: '搜尋已記錄過的藝人 / 樂團...',
+        en: 'Search recorded artists...',
+        ja: '記録済みアーティストを検索...',
+      ),
+      icon: Icons.mic_none_rounded,
+      entries: items
+          .map(
+            (item) => _FrequentSheetEntry(
+              title: item.value,
+              subtitle: strings.tr(
+                zhHans: '已看 ${item.count} 场',
+                zhHant: '已看 ${item.count} 場',
+                en: '${item.count} ${item.count == 1 ? 'show' : 'shows'}',
+                ja: '${item.count} 回参戦',
+              ),
+              searchText: item.value.toLowerCase(),
+              selected: currentText.toLowerCase() == item.value.toLowerCase(),
+              onSelect: () => _selectFrequentArtist(item.value),
+              onAppend:
+                  currentText.isNotEmpty &&
+                      !currentParts.contains(item.value.toLowerCase())
+                  ? () => _appendFrequentArtist(item.value)
+                  : null,
+            ),
+          )
+          .toList(),
+      strings: strings,
+    );
+  }
+
+  Future<void> _showFrequentCityPicker(
+    List<FrequentFieldOption> items,
+    AppStrings strings,
+  ) async {
+    final currentLower = _cityController.text.trim().toLowerCase();
+    await _showFrequentPickerSheet<_FrequentSheetEntry>(
+      title: strings.tr(
+        zhHans: '选择常去城市',
+        zhHant: '選擇常去城市',
+        en: 'Frequent Cities',
+        ja: 'よく行く都市',
+      ),
+      searchHint: strings.tr(
+        zhHans: '搜索已记录过的城市...',
+        zhHant: '搜尋已記錄過的城市...',
+        en: 'Search recorded cities...',
+        ja: '記録済み都市を検索...',
+      ),
+      icon: Icons.location_on_outlined,
+      entries: items
+          .map(
+            (item) => _FrequentSheetEntry(
+              title: item.value,
+              subtitle: strings.tr(
+                zhHans: '去过 ${item.count} 场',
+                zhHant: '去過 ${item.count} 場',
+                en: '${item.count} ${item.count == 1 ? 'show' : 'shows'}',
+                ja: '${item.count} 公演',
+              ),
+              searchText: item.value.toLowerCase(),
+              selected: currentLower == item.value.toLowerCase(),
+              onSelect: () => _selectFrequentCity(item.value),
+            ),
+          )
+          .toList(),
+      strings: strings,
+    );
+  }
+
+  Future<void> _showFrequentVenuePicker(
+    List<FrequentVenueOption> items,
+    AppStrings strings,
+  ) async {
+    final currentCityLower = _cityController.text.trim().toLowerCase();
+    final currentVenueLower = _venueController.text.trim().toLowerCase();
+    await _showFrequentPickerSheet<_FrequentSheetEntry>(
+      title: strings.tr(
+        zhHans: '选择常去场馆',
+        zhHant: '選擇常去場館',
+        en: 'Frequent Venues',
+        ja: 'よく行く会場',
+      ),
+      searchHint: strings.tr(
+        zhHans: '搜索已记录过的场馆或城市...',
+        zhHant: '搜尋已記錄過的場館或城市...',
+        en: 'Search recorded venues or cities...',
+        ja: '記録済み会場・都市を検索...',
+      ),
+      icon: Icons.stadium_outlined,
+      entries: items
+          .map(
+            (item) => _FrequentSheetEntry(
+              title: item.venue,
+              subtitle: item.city.isNotEmpty
+                  ? strings.tr(
+                      zhHans: '${item.city} · 去过 ${item.count} 场',
+                      zhHant: '${item.city} · 去過 ${item.count} 場',
+                      en: '${item.city} · ${item.count} ${item.count == 1 ? 'show' : 'shows'}',
+                      ja: '${item.city} · ${item.count} 公演',
+                    )
+                  : strings.tr(
+                      zhHans: '去过 ${item.count} 场',
+                      zhHant: '去過 ${item.count} 場',
+                      en: '${item.count} ${item.count == 1 ? 'show' : 'shows'}',
+                      ja: '${item.count} 公演',
+                    ),
+              searchText: '${item.venue} ${item.city}'.toLowerCase(),
+              selected:
+                  currentVenueLower == item.venue.toLowerCase() &&
+                  (item.city.isEmpty ||
+                      currentCityLower.isEmpty ||
+                      currentCityLower == item.city.toLowerCase()),
+              onSelect: () => _selectFrequentVenue(item),
+            ),
+          )
+          .toList(),
+      strings: strings,
+    );
+  }
+
+  Future<void> _showFrequentPickerSheet<T extends _FrequentSheetEntry>({
+    required String title,
+    required String searchHint,
+    required IconData icon,
+    required List<T> entries,
+    required AppStrings strings,
+  }) async {
+    final searchController = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.cardWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final query = searchController.text.trim().toLowerCase();
+            final filtered = query.isEmpty
+                ? entries
+                : entries
+                      .where((e) => e.searchText.contains(query))
+                      .toList();
+            final maxHeight = MediaQuery.of(ctx).size.height * 0.68;
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(height: 10),
+                      Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                        child: Row(
+                          children: [
+                            Icon(icon, size: 19, color: AppTheme.primaryBlue),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '$title (${entries.length})',
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              icon: const Icon(Icons.close_rounded, size: 20),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (entries.length >= 6)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                          child: TextField(
+                            controller: searchController,
+                            onChanged: (_) => setSheetState(() {}),
+                            decoration: InputDecoration(
+                              hintText: searchHint,
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                size: 19,
+                              ),
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              suffixIcon: query.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      onPressed: () {
+                                        searchController.clear();
+                                        setSheetState(() {});
+                                      },
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      const Divider(height: 1),
+                      if (filtered.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 28),
+                          child: Text(
+                            strings.tr(
+                              zhHans: '没有找到匹配的历史记录',
+                              zhHant: '沒有找到相符的歷史記錄',
+                              en: 'No matching history found',
+                              ja: '一致する履歴がありません',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        )
+                      else
+                        Flexible(
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1, indent: 16, endIndent: 16),
+                            itemBuilder: (_, idx) {
+                              final entry = filtered[idx];
+                              return ListTile(
+                                dense: true,
+                                title: Text(
+                                  entry.title,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: entry.selected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  entry.subtitle,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (entry.onAppend != null)
+                                      TextButton.icon(
+                                        onPressed: () {
+                                          entry.onAppend!();
+                                          Navigator.pop(ctx);
+                                        },
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppTheme.primaryBlue,
+                                          backgroundColor: AppTheme.softBlue,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.add_rounded,
+                                          size: 14,
+                                        ),
+                                        label: Text(
+                                          strings.tr(
+                                            zhHans: '拼接',
+                                            zhHant: '拼接',
+                                            en: 'Add',
+                                            ja: '追加',
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    if (entry.selected)
+                                      const Padding(
+                                        padding: EdgeInsets.only(left: 6),
+                                        child: Icon(
+                                          Icons.check_rounded,
+                                          size: 19,
+                                          color: AppTheme.primaryBlue,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                onTap: () {
+                                  entry.onSelect();
+                                  Navigator.pop(ctx);
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    searchController.dispose();
+  }
+}
+
+class _FrequentSheetEntry {
+  final String title;
+  final String subtitle;
+  final String searchText;
+  final bool selected;
+  final VoidCallback onSelect;
+  final VoidCallback? onAppend;
+
+  const _FrequentSheetEntry({
+    required this.title,
+    required this.subtitle,
+    required this.searchText,
+    required this.selected,
+    required this.onSelect,
+    this.onAppend,
+  });
 }
 
 class _SectionHeader extends StatelessWidget {

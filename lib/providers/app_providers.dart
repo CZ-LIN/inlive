@@ -391,6 +391,194 @@ final liveStatsProvider = Provider<LiveStats>((ref) {
   );
 });
 
+/// 历史高频选项条目（用于新增/编辑演出时的“常看艺人 / 常去城市”快捷选择）
+class FrequentFieldOption {
+  final String value;
+  final int count;
+  final DateTime latestDate;
+
+  const FrequentFieldOption({
+    required this.value,
+    required this.count,
+    required this.latestDate,
+  });
+}
+
+/// 历史高频场馆条目（附带对应城市，选中场馆时可联动填充城市）
+class FrequentVenueOption {
+  final String venue;
+  final String city;
+  final int count;
+  final DateTime latestDate;
+
+  const FrequentVenueOption({
+    required this.venue,
+    required this.city,
+    required this.count,
+    required this.latestDate,
+  });
+}
+
+/// 从历史演出记录中聚合的常看艺人、常去城市与常去场馆候选集
+class FrequentHistorySuggestions {
+  final List<FrequentFieldOption> artists;
+  final List<FrequentFieldOption> cities;
+  final List<FrequentVenueOption> venues;
+
+  const FrequentHistorySuggestions({
+    this.artists = const [],
+    this.cities = const [],
+    this.venues = const [],
+  });
+
+  bool get isEmpty => artists.isEmpty && cities.isEmpty && venues.isEmpty;
+
+  static final RegExp _artistSplitPattern = RegExp(r'[/,，、×&]+');
+  static const Set<String> _ignoredPlaceholders = {
+    '未知艺人',
+    '未知城市',
+    '未知场馆',
+    'unknown',
+  };
+
+  static bool _isValidValue(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return false;
+    return !_ignoredPlaceholders.contains(trimmed.toLowerCase());
+  }
+
+  /// 根据演出记录构建按“出现频次降序 → 最近演出时间降序”排序的常看候选项
+  static FrequentHistorySuggestions fromEvents(List<LiveEvent> events) {
+    final artistMap = <String, FrequentFieldOption>{};
+    final cityMap = <String, FrequentFieldOption>{};
+    final venueMap = <String, FrequentVenueOption>{};
+
+    for (final e in events) {
+      // 1. 拆分多艺人拼盘，统计每位艺人的观演频次
+      final artistParts = e.artist
+          .split(_artistSplitPattern)
+          .map((s) => s.trim())
+          .where(_isValidValue);
+      final seenArtistsInEvent = <String>{};
+      for (final artist in artistParts) {
+        final key = artist.toLowerCase();
+        if (!seenArtistsInEvent.add(key)) continue;
+        final prev = artistMap[key];
+        if (prev == null) {
+          artistMap[key] = FrequentFieldOption(
+            value: artist,
+            count: 1,
+            latestDate: e.eventDate,
+          );
+        } else {
+          final isNewer = e.eventDate.isAfter(prev.latestDate);
+          artistMap[key] = FrequentFieldOption(
+            value: isNewer ? artist : prev.value,
+            count: prev.count + 1,
+            latestDate: isNewer ? e.eventDate : prev.latestDate,
+          );
+        }
+      }
+
+      // 2. 统计常去城市
+      final cleanCity = _isValidValue(e.city) ? e.city.trim() : '';
+      if (cleanCity.isNotEmpty) {
+        final key = cleanCity.toLowerCase();
+        final prev = cityMap[key];
+        if (prev == null) {
+          cityMap[key] = FrequentFieldOption(
+            value: cleanCity,
+            count: 1,
+            latestDate: e.eventDate,
+          );
+        } else {
+          final isNewer = e.eventDate.isAfter(prev.latestDate);
+          cityMap[key] = FrequentFieldOption(
+            value: isNewer ? cleanCity : prev.value,
+            count: prev.count + 1,
+            latestDate: isNewer ? e.eventDate : prev.latestDate,
+          );
+        }
+      }
+
+      // 3. 统计常去场馆（按“城市 + 场馆”分组，避免同名连锁场馆跨城混淆）
+      final cleanVenue = _isValidValue(e.venue) ? e.venue.trim() : '';
+      if (cleanVenue.isNotEmpty) {
+        final key = '${cleanCity.toLowerCase()}|${cleanVenue.toLowerCase()}';
+        final prev = venueMap[key];
+        if (prev == null) {
+          venueMap[key] = FrequentVenueOption(
+            venue: cleanVenue,
+            city: cleanCity,
+            count: 1,
+            latestDate: e.eventDate,
+          );
+        } else {
+          final isNewer = e.eventDate.isAfter(prev.latestDate);
+          venueMap[key] = FrequentVenueOption(
+            venue: isNewer ? cleanVenue : prev.venue,
+            city: isNewer
+                ? (cleanCity.isNotEmpty ? cleanCity : prev.city)
+                : (prev.city.isNotEmpty ? prev.city : cleanCity),
+            count: prev.count + 1,
+            latestDate: isNewer ? e.eventDate : prev.latestDate,
+          );
+        }
+      }
+    }
+
+    int compareField(FrequentFieldOption a, FrequentFieldOption b) {
+      final byCount = b.count.compareTo(a.count);
+      if (byCount != 0) return byCount;
+      final byDate = b.latestDate.compareTo(a.latestDate);
+      if (byDate != 0) return byDate;
+      return a.value.compareTo(b.value);
+    }
+
+    int compareVenue(FrequentVenueOption a, FrequentVenueOption b) {
+      final byCount = b.count.compareTo(a.count);
+      if (byCount != 0) return byCount;
+      final byDate = b.latestDate.compareTo(a.latestDate);
+      if (byDate != 0) return byDate;
+      return a.venue.compareTo(b.venue);
+    }
+
+    final artists = artistMap.values.toList()..sort(compareField);
+    final cities = cityMap.values.toList()..sort(compareField);
+    final venues = venueMap.values.toList()..sort(compareVenue);
+
+    return FrequentHistorySuggestions(
+      artists: artists,
+      cities: cities,
+      venues: venues,
+    );
+  }
+
+  /// 按当前已填城市优先排序常去场馆：同城场馆置顶，其余场馆紧随其后
+  List<FrequentVenueOption> venuesForCity(String? currentCity) {
+    final target = currentCity?.trim().toLowerCase() ?? '';
+    if (target.isEmpty) return venues;
+    final matched = <FrequentVenueOption>[];
+    final others = <FrequentVenueOption>[];
+    for (final v in venues) {
+      if (v.city.toLowerCase() == target) {
+        matched.add(v);
+      } else {
+        others.add(v);
+      }
+    }
+    return [...matched, ...others];
+  }
+}
+
+/// 历史常看艺人 / 常去城市 / 常去场馆全局提供者
+final frequentHistorySuggestionsProvider = Provider<FrequentHistorySuggestions>(
+  (ref) {
+    final events = ref.watch(liveEventsProvider);
+    return FrequentHistorySuggestions.fromEvents(events);
+  },
+);
+
 /// 可选的演示数据工厂（仅当用户主动点击空态页“体验示例票根”时生成）
 List<LiveEvent> _buildOptionalSampleEvents(int ts) => [
   LiveEvent(

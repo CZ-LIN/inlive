@@ -4,6 +4,11 @@ All notable changes to **InLive（在场）** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.2] - 2026-12-29
+
+### Added
+- **历史常选快捷填入（演出艺人 / 城市 / 场馆）**：新增与编辑演出记录页面在「演出艺人」「城市」「演出场馆」输入框右侧加入历史记录图标，点击弹出按观演频次排序的可搜索历史选择列表，支持选场馆自动联动填入城市、按当前城市置顶同城场馆，以及艺人多阵容「+ 拼接」。
+
 ## [1.2.1] - 2026-12-28
 
 ### Fixed

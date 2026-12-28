@@ -1,7 +1,7 @@
 name: inlive
 description: "InLive（在场）— 本地优先、支持 WebDAV 同步的现场演出记录与票根收藏 App"
 publish_to: 'none'
-version: 1.2.1+4
+version: 1.2.2+6
 
 environment:
   sdk: ^3.13.7
